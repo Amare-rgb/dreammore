@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* Use @theme for defining custom properties in Tailwind v4 */
+@theme {
+  /* Colors - Light mode */
+  --color-navy-950: #1a2035;
+  --color-navy-900: #1a2035;
+  --color-navy-800: #232b45;
+  --color-navy-700: #2d3a5e;
+  --color-navy-600: #3d4f7c;
+  --color-navy-500: #5a6a94;
+  --color-navy-100: #d4d9e8;
+  --color-navy-50: #f0f2f7;
+
+  --color-amber-600: #b45309;
+  --color-amber-500: #f59e0b;
+  --color-amber-400: #fbbf24;
+  --color-amber-100: #fef3c7;
+  --color-amber-50: #fffbeb;
+
+  --color-cream: #faf9f6;
+  --color-success: #059669;
+  --color-success-bg: #ecfdf5;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Font families */
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, ui-serif, serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, ui-sans-serif, sans-serif;
+}
+
+/* Dark mode overrides - use data attribute for better control */
+[data-theme="dark"] {
+  --color-cream: #0f1117;
+  --color-navy-50: #1e2438;
+  --color-navy-100: #2a3050;
+  --color-navy-500: #6b7aa0;
+  --color-navy-600: #94a3c4;
+  --color-navy-700: #a8b6d4;
+  --color-navy-800: #181c2a;
+  --color-navy-900: #e8eaf0;
+  --color-navy-950: #0d101a;
+  
+  --color-success-bg: #1a2a24;
+  --color-danger-bg: #2d1515;
+}
+
+/* Base styles */
+body {
+  background: var(--color-cream);
+  color: var(--color-navy-900);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: var(--color-amber-100);
+  color: var(--color-navy-900);
+}
+
+/* Animations */
+@keyframes rise {
+  from { transform: translateY(6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.animate-rise {
+  animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber-500);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

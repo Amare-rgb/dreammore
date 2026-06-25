@@ -1,0 +1,237 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DailyAttendanceStatus {
+  PRESENT
+  LATE
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum MarkedBy {
+  STUDENT
+  ADMIN_MANUAL
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  job          String
+  phone        String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  studentId    String?  @unique
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Google OAuth fields
+  googleId      String?  @unique
+  picture       String?
+  emailVerified Boolean? @default(false)
+  isGoogleUser  Boolean  @default(false)
+
+  enrollments    Enrollment[]
+  attendances    Attendance[]
+  certificates   Certificate[]
+  eventsCreated  Event[]    @relation("EventCreatedBy")
+  comments       Comment[]
+  dailyAttendances DailyAttendance[]
+  leaveRequests    LeaveRequest[]
+  attendanceRecords AttendanceRecord[]
+
+  @@index([email])
+  @@index([studentId])
+}
+
+model DailySession {
+  id            String   @id @default(uuid())
+  date          DateTime // start-of-day UTC
+  otpCode       String   // 4 digits as string
+  qrPayload     String   // what QR encodes (for now, same as otpCode)
+  startsAt      DateTime
+  endsAt        DateTime
+  lateAfter     DateTime
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  attendances   DailyAttendance[]
+  records       AttendanceRecord[]
+
+  @@unique([date])
+  @@index([isActive])
+}
+
+model DailyAttendance {
+  id            String   @id @default(uuid())
+  userId        String
+  sessionId     String
+  date          DateTime // start-of-day UTC (redundant for fast filtering)
+  checkInAt     DateTime
+  checkOutAt    DateTime?
+  status        DailyAttendanceStatus
+  premiseMethod String?  // placeholder: 'IP' | 'GEO' | 'WIFI' etc
+  premiseValue  String?  // placeholder: ip, latlng string, wifi ssid
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   DailySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([date])
+  @@index([sessionId])
+}
+
+model LeaveRequest {
+  id              String   @id @default(uuid())
+  userId          String
+  dateFrom        DateTime
+  dateTo          DateTime
+  reason          String   @db.Text
+  status          LeaveRequestStatus @default(PENDING)
+  attachmentUrl   String?
+  attachmentName  String?
+  attachmentType  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  date        DateTime
+  requiredAttendance Int @default(5)
+  isActive    Boolean  @default(true)
+  createdById String
+  createdBy   User     @relation("EventCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  enrollments  Enrollment[]
+  attendances  Attendance[]
+  certificates Certificate[]
+
+  @@index([isActive])
+  @@index([date])
+}
+
+model Enrollment {
+  id        String           @id @default(uuid())
+  userId    String
+  eventId   String
+  status    EnrollmentStatus @default(ACTIVE)
+  appliedAt DateTime         @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Attendance {
+  id          String   @id @default(uuid())
+  userId      String
+  eventId     String
+  name        String
+  job         String
+  phone       String
+  email       String
+  signature   String   @db.Text
+  attendanceDate DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId, attendanceDate])
+}
+
+model AttendanceRecord {
+  id            String   @id @default(uuid())
+  studentId     String
+  sessionId     String
+  status        AttendanceStatus @default(PRESENT)
+  timestamp     DateTime @default(now())
+  markedBy      MarkedBy @default(STUDENT)
+  deviceIp      String?
+  deviceInfo    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  student       User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session       DailySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, sessionId])
+  @@index([sessionId])
+  @@index([studentId])
+  @@index([status])
+}
+
+model Certificate {
+  id              String   @id @default(uuid())
+  certificateCode String   @unique
+  userId          String
+  eventId         String
+  attendedCount   Int
+  issuedAt        DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String   @db.Text
+  status    CommentStatus @default(PENDING)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
